@@ -8,6 +8,11 @@
 # Everything not set here is inherited from openg2p-registry.
 
 global:
+  # The Registry Connector's Celery broker: a DB of the commons Redis of its
+  # own, one per registry (Farmer 1, Crop Sown 2, Agents 3, Livestock 4), since
+  # the connector's queue names are fixed and two connectors sharing a Redis DB
+  # would take each other's tasks.
+  redisDb: 2
   # DCI identifier types a partner may search by → the subject ID types consents
   # use (the country's SUBJECT_ID_TYPE list). Used when a search carries no
   # consent and the registry asks its Consent Manager to find one. DCI calls
@@ -36,6 +41,13 @@ global:
   # rollback mode only.
 
 registry:
+  # The Registry Connector (the platform's ingestion gateway: ODK Central,
+  # webhooks, event buses into the partner API's ingest_data), on. Its hostname
+  # is <release>-connector.<domain> and it calls this release's partner API
+  # (global.connectorHostname and global.partnerApiService, from the platform).
+  registryConnector:
+    enabled: true
+
   # Staff portal UI built here (ui/staff-ui): the platform's UI source cloned
   # at deps.json's ref, with this registry's overrides/ copied on top. CI
   # rewrites the tag with the other images.
