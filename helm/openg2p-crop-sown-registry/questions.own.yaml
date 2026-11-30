@@ -7,21 +7,8 @@
 # chart and are NOT path-prefixed.
 
 # Env values must reach Kubernetes as strings, hence an enum of "true"/"false"
-# rather than a boolean.
-- variable: registry.celeryWorker.envVars.REGISTRY_CELERY_WORKERS_ACTIVITY_ODK_ENABLED
-  label: "Pull submissions from ODK Central"
-  description: >-
-    Pull crop-sowing form submissions from the ODK Central installed with
-    commons-services into the activity register, every five minutes. Also
-    create the ODK credentials Secret and activate the form mapping in the
-    registry database (ODK project ID); there is no screen for it yet. Steps:
-    Crop Sown Registry docs, "Collecting sowings with ODK Central".
-  type: enum
-  options:
-    - "false"
-    - "true"
-  default: "false"
-  group: "Crop Sown Registry"
+# rather than a boolean. ("Pull submissions from ODK Central" is the platform
+# chart's own question now, inherited with the others.)
 
 # Sample data is two switches: registry.dbSeed.loadSampleData (inherited "Load
 # Sample Data" question: the sample clusters) and this one (the sample crop

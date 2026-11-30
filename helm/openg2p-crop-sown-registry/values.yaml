@@ -72,10 +72,9 @@ registry:
       tag: 0.0.0-develop
     # Helm merges maps, so these add to the subchart's worker env.
     envVars:
-      # ODK Central in the same namespace (commons-services). Credentials come
-      # from a Secret the operator creates; see docs/deployment.md.
-      REGISTRY_CELERY_WORKERS_ACTIVITY_ODK_ENABLED: "false"
-      REGISTRY_CELERY_WORKERS_ACTIVITY_ODK_BASE_URL: "http://commons-services-odk-central-backend"
+      # Pulling sowings from ODK Central: the platform chart's switch ("Pull
+      # submissions from ODK Central"), its ODK address and the optional
+      # <release>-odk-credentials Secret; nothing to set here.
       # Sample crop seasons for Master Data's sample people, recorded once through
       # the activity write path. Off by default; for a demo, turn it on together
       # with dbSeed.loadSampleData (the samples wait for the sample clusters).
