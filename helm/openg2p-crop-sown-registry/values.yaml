@@ -18,10 +18,17 @@ global:
   registryVariant: 'crop-sown-registry'
   registryHostname: '{{ .Release.Name }}.{{ tpl .Values.global.baseDomain $ }}'
 
-  # Object store: the in-cluster commons Garage (S3-compatible; replaced MinIO).
-  # Same as the openg2p-registry subchart default; set here too so this chart
-  # works on subchart versions that still default to the old MinIO host.
+  # Object store: the commons Garage and the S3 secret its init job writes
+  # (commons-s3; a new commons no longer has commons-minio). s3* is what the
+  # registry platform reads from 1.3. minio* says the same to the platform
+  # pinned now, whose secret default is still commons-minio; drop it once
+  # pinned to 1.3.
+  s3ServiceName: commons-garage
+  s3Port: "3900"
+  s3Secret: commons-s3
+  s3Secure: false
   minioHost: 'commons-garage:3900'
+  minioSecret: commons-s3
   minioSecure: false
 
   postgresqlHost: commons-postgresql
