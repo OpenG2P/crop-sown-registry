@@ -92,7 +92,7 @@ own PVCs/PVs. Run it with `--dry-run` first:
 ```
 
 It leaves shared services alone: the Keycloak client, the templates in the shared
-MinIO bucket, and Master Data.
+templates bucket, and Master Data.
 
 ## Hybrid run against a cluster
 
