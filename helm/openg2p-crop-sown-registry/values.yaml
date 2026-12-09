@@ -38,6 +38,17 @@ global:
   # rollback mode only.
 
 registry:
+  # Superset dashboards: the platform chart's dashboards Job imports this
+  # registry's bundle (files/csr-dashboards.zip, shipped by
+  # templates/dashboard-bundle-configmap.yaml, built by scripts/build_dashboards.py)
+  # into the namespace's Superset. Each install gets its own copy: dashboards
+  # titled "<release> · <title>" on a connection named after the release, so
+  # several installs can share one Superset. Without Superset the import is
+  # skipped and the install goes on. Its settings are the platform's
+  # (dashboards.* in openg2p-registry).
+  dashboards:
+    enabled: true
+
   # The Registry Connector (the platform's ingestion gateway: ODK Central,
   # webhooks, event buses into the partner API's ingest_data), on. Its hostname
   # is <release>-connector.<domain> and it calls this release's partner API
