@@ -4,7 +4,7 @@
 # maintenance and the ODK Central pull; beat schedules them.
 #
 # Build context = repo root.
-ARG RP_VERSION=1.3.0-rc.893
+ARG RP_VERSION=1.3.0-rc.895
 FROM openg2p/openg2p-registry-celery:${RP_VERSION}
 
 ENV REGISTRY_EXTENSION_MODULE=openg2p_registry_crop_sown_extension
