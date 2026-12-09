@@ -121,14 +121,11 @@ registry:
           cluster:
             idLength: 10
 
-  # The platform's sanity suite, from its own image: the smoke tier (partner API
-  # live, DCI search route served) runs on every install/upgrade and needs
-  # nothing else. Its e2e tier seeds and searches a record-register record, which
-  # this registry does not have, so it stays off. Activity-register checks run
+  # The platform's smoke checks, from its own image, on every install/upgrade:
+  # the partner API is live and serves DCI search. Activity-register checks run
   # against a deployed instance with scripts/e2e_smoke.py.
   sanity:
     enabled: true
-    runE2e: false
 
   # AWE (cluster change requests and intake forms): nothing to set. The
   # openg2p-registry chart enables it by default (global.aweEnabled: true) and,
