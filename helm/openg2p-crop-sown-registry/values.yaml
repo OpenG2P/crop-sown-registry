@@ -69,9 +69,10 @@ registry:
       tag: 0.0.0-develop
     # Helm merges maps, so these add to the subchart's worker env.
     envVars:
-      # Pulling sowings from ODK Central: the platform chart's switch ("Pull
-      # submissions from ODK Central"), its ODK address and the optional
-      # <release>-odk-credentials Secret; nothing to set here.
+      # Pulling sowings from ODK Central: on by default in the platform chart,
+      # for each form mapping activated in the registry database, with its ODK
+      # address and the optional <release>-odk-credentials Secret; nothing to
+      # set here.
       # Sample crop seasons for Master Data's sample people, recorded once through
       # the activity write path. Off by default; for a demo, turn it on together
       # with dbSeed.loadSampleData (the samples wait for the sample clusters).

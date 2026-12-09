@@ -7,8 +7,8 @@
 # chart and are NOT path-prefixed.
 
 # Env values must reach Kubernetes as strings, hence an enum of "true"/"false"
-# rather than a boolean. ("Pull submissions from ODK Central" is the platform
-# chart's own question now, inherited with the others.)
+# rather than a boolean. (Pulling sowings from ODK Central needs no question:
+# the platform chart has the pull on by default.)
 
 # Sample data is two switches: registry.dbSeed.loadSampleData (inherited "Load
 # Sample Data" question: the sample clusters) and this one (the sample crop
