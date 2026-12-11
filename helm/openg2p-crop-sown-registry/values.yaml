@@ -18,13 +18,14 @@ global:
   registryVariant: 'crop-sown-registry'
   registryHostname: '{{ .Release.Name }}.{{ tpl .Values.global.baseDomain $ }}'
 
-  # Object store: the commons Garage and the S3 secret its init job writes
-  # (commons-s3). Same as the registry platform's defaults; set here so the
-  # store is visible in this chart.
-  s3ServiceName: commons-garage
-  s3Port: "3900"
+  # Object store: the commons Garage at its public hostname, and the S3 secret
+  # its init job writes (commons-s3). Same as the registry platform's defaults;
+  # set here so the store is visible in this chart. The host must be one
+  # browsers reach: it also signs the document links the portals open.
+  s3ServiceName: 'garage.{{ tpl .Values.global.baseDomain $ }}'
+  s3Port: "443"
   s3Secret: commons-s3
-  s3Secure: false
+  s3Secure: true
 
   postgresqlHost: commons-postgresql
   registryDB: '{{ printf "%s" .Release.Name | replace "-" "_" }}'
