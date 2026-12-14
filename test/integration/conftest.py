@@ -93,10 +93,12 @@ async def _prepare():
     await core_app.migrate_activity_tables()
 
     # The Cluster entity register: the metadata tables its seed SQL fills, and its
-    # own tables, created by the extension's migrate_database.
+    # own tables, created by the extension's migrate_database. The registry's theme and
+    # configuration tables too: zz-upgrades/registry_theme.sql updates them.
     from openg2p_registry_core.models import (
         G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection, G2PRegisterSchema,
         G2PRegisterSection, G2PRegisterUITab, G2PRegisterUITabSection, G2PRegistryAwePolicyConfiguration,
+        G2PRegistryConfiguration, G2PRegistryTheme, G2PRegistryThemeValue,
     )
     from openg2p_registry_crop_sown_extension.register_domain.models import (
         G2PIntakeFormCluster, G2PRegisterCluster, G2PRegisterHistoryCluster,
@@ -104,7 +106,8 @@ async def _prepare():
 
     for model in (G2PRegisterSchema, G2PRegisterSection, G2PRegisterUITab, G2PRegisterUITabSection,
                   G2PIntakeFormDefinition, G2PIntakeFormUITab, G2PIntakeFormUITabSection,
-                  G2PRegistryAwePolicyConfiguration,
+                  G2PRegistryAwePolicyConfiguration, G2PRegistryConfiguration, G2PRegistryTheme,
+                  G2PRegistryThemeValue,
                   G2PRegisterCluster, G2PRegisterHistoryCluster, G2PIntakeFormCluster):
         await model.create_migrate()
 
