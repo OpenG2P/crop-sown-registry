@@ -68,6 +68,7 @@ def activity_types_sql() -> str:
             "uniqueness_fields": t.get("uniqueness_fields"),
             "requires_prior_types": t.get("requires_prior_types"),
             "sequence_enforcement": t.get("sequence_enforcement", "WARN"),
+            "requires_verified_prior": t.get("requires_verified_prior", False),
             "due_rule": t.get("due_rule"),
             "max_backdate_days": t.get("max_backdate_days"),
             "allow_future_dated": t.get("allow_future_dated", False),

@@ -93,7 +93,8 @@ async def test_a_field_reference_outside_the_models_refuses_the_catalogue(scopes
 
 async def _season(service):
     await service.append(act("PLANNED", 150, area_ha=1.0), "da", "STAFF_PORTAL")
-    await service.append(act("SOWN", 120, area_ha=1.0, seed_type="SEED_IMPROVED"), "da", "STAFF_PORTAL")
+    sown, _ = await service.append(act("SOWN", 120, area_ha=1.0, seed_type="SEED_IMPROVED"), "da", "STAFF_PORTAL")
+    await service.verify(REG, sown.activity_id, "supervisor-1")  # a harvest needs a verified sowing
     await service.append(act("HARVESTED", 2, area_ha=1.0, quantity_qt=18), "da", "STAFF_PORTAL")
     await G2PActivityOutboxService().process_batch()
 

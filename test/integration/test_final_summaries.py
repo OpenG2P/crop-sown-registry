@@ -24,8 +24,9 @@ def act(activity_type, when, farmer="FR-0051", plot="LAND-0051-1", **payload):
 
 async def _season(service, farmer, plot, planned_on="2026-03-15"):
     await service.append(act("PLANNED", planned_on, farmer, plot, area_ha=1.0), "da", "STAFF_PORTAL", seeding=True)
-    await service.append(act("SOWN", "2026-04-02", farmer, plot, area_ha=1.0, seed_type="SEED_LOCAL"),
-                         "da", "STAFF_PORTAL", seeding=True)
+    sown, _ = await service.append(act("SOWN", "2026-04-02", farmer, plot, area_ha=1.0, seed_type="SEED_LOCAL"),
+                                   "da", "STAFF_PORTAL", seeding=True)
+    await service.verify(REG, sown.activity_id, "supervisor-1")  # a harvest needs a verified sowing
     await service.append(act("HARVESTED", "2026-08-01", farmer, plot, area_ha=1.0, quantity_qt=25),
                          "da", "STAFF_PORTAL", seeding=True)
 

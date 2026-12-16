@@ -76,14 +76,15 @@ async def _prepare():
 
     from openg2p_registry_core import app as core_app
     from openg2p_registry_core.models import (
-        DataModel, G2PActivityContext, G2PActivityIdempotencyKey, G2PActivityIndicator, G2PActivityOdkFailure,
+        DataModel, G2PActivityContext, G2PActivityContextStatusChange, G2PActivityIdempotencyKey, G2PActivityIndicator, G2PActivityOdkFailure,
         G2PActivityOdkForm, G2PActivityOutbox, G2PActivityPeriodLock, G2PActivityTemporaryReference,
         G2PActivityType, G2PRegisterDefinition, G2PRegistryDocument, OutgoingTemplate,
         G2PActivityTypeSchema, G2PActivityEnrichment, G2PActivityAggregate, G2PActivityAggregateHistory,
         G2PActivityParticipant,
     )
 
-    for model in (G2PRegisterDefinition, G2PActivityType, G2PActivityContext, G2PActivityPeriodLock,
+    for model in (G2PRegisterDefinition, G2PActivityType, G2PActivityContext, G2PActivityContextStatusChange,
+                  G2PActivityPeriodLock,
                   G2PActivityIdempotencyKey, G2PActivityOutbox, G2PActivityTemporaryReference, G2PActivityIndicator,
                   G2PActivityOdkForm, G2PActivityOdkFailure, DataModel, G2PRegistryDocument, OutgoingTemplate,
                   G2PActivityTypeSchema, G2PActivityEnrichment, G2PActivityAggregate, G2PActivityAggregateHistory,
@@ -194,7 +195,8 @@ async def clean(database):
         for table in ("g2p_activity_crop_sown", "g2p_activity_projection_crop_sown", "g2p_activity_contexts",
                       "g2p_activity_idempotency_keys", "g2p_activity_outbox", "g2p_activity_period_locks",
                       "g2p_activity_temporary_references", "g2p_activity_enrichments", "g2p_activity_aggregates",
-                      "g2p_activity_aggregate_history", "g2p_activity_participants"):
+                      "g2p_activity_aggregate_history", "g2p_activity_participants",
+                      "g2p_activity_context_status_changes"):
             await conn.execute(text(f"TRUNCATE {table}"))
     yield
 

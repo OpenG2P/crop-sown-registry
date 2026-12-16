@@ -50,8 +50,9 @@ async def test_indicators_and_views_by_region_zone_woreda(service, clean, databa
     for plot, woreda, farmer, area in (("LND-1", SHENO, "FR-1", 1.0), ("LND-2", SHENO, "FR-2", 2.0),
                                        ("LND-3", TAHTAY, "FR-3", 4.0)):
         await service.append(act("PLANNED", 60, plot, woreda=woreda, farmer=farmer, area_ha=area), "da", "S")
-        await service.append(act("SOWN", 50, plot, woreda=woreda, farmer=farmer, area_ha=area,
-                                 seed_type="SEED_LOCAL"), "da", "S")
+        sown, _ = await service.append(act("SOWN", 50, plot, woreda=woreda, farmer=farmer, area_ha=area,
+                                           seed_type="SEED_LOCAL"), "da", "S")
+        await service.verify(REG, sown.activity_id, "supervisor-1")  # a harvest needs a verified sowing
     await service.append(act("HARVESTED", 1, "LND-1", farmer="FR-1", area_ha=1.0, quantity_qt=20), "da", "S")
 
     by_region = await G2PActivityIndicatorService().compute(REG, "SOWN_AREA_BY_REGION")

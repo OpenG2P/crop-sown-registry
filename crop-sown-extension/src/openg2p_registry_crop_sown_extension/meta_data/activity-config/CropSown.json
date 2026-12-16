@@ -9,6 +9,7 @@
   "ui_hints": {
     "summary_fields": ["farmer_id", "plot_id", "crop", "area_ha", "quantity_qt"],
     "context_columns": ["farmer_id", "plot_id", "crop_year", "season", "crop", "stage", "area_sown_ha", "yield_qt_per_ha"],
+    "context_default_columns": ["farmer_id", "plot_id", "crop_year", "season", "crop", "stage"],
     "batch_carry_fields": ["crop_year", "season", "da_id"],
     "search_placeholder": "Search farmer, plot, crop…",
     "context_search_placeholder": "Search by key (plot, season, crop…)"

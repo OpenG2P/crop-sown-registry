@@ -23,7 +23,8 @@ def act(activity_type, days_ago, **payload):
 
 async def test_farmer_season_summary(service, clean):
     await service.append(act("PLANNED", 150, area_ha=1.0), "da", "STAFF_PORTAL")
-    await service.append(act("SOWN", 120, area_ha=1.0, seed_type="SEED_IMPROVED"), "da", "STAFF_PORTAL")
+    sown, _ = await service.append(act("SOWN", 120, area_ha=1.0, seed_type="SEED_IMPROVED"), "da", "STAFF_PORTAL")
+    await service.verify(REG, sown.activity_id, "supervisor-1")  # a harvest needs a verified sowing
     await service.append(act("HARVESTED", 2, area_ha=1.0, quantity_qt=18), "da", "STAFF_PORTAL")
     wheat = {"plot_id": "LND-9", "crop": "CROP_BREAD_WHEAT"}
     await service.append(act("PLANNED", 100, area_ha=2.0, **wheat), "da", "STAFF_PORTAL")
@@ -56,7 +57,8 @@ async def test_dci_records_group_farmer_season_measures_location(service, clean,
     from openg2p_registry_crop_sown_extension.register_domain.models import G2PActivityProjectionCropSown
 
     await service.append(act("PLANNED", 150, area_ha=1.0), "da", "STAFF_PORTAL")
-    await service.append(act("SOWN", 120, area_ha=1.0, seed_type="SEED_IMPROVED"), "da", "STAFF_PORTAL")
+    sown, _ = await service.append(act("SOWN", 120, area_ha=1.0, seed_type="SEED_IMPROVED"), "da", "STAFF_PORTAL")
+    await service.verify(REG, sown.activity_id, "supervisor-1")  # a harvest needs a verified sowing
     await service.append(act("HARVESTED", 2, area_ha=1.0, quantity_qt=18), "da", "STAFF_PORTAL")
     await G2PActivityOutboxService().process_batch()
     domain = G2PActivityRegistryService().domain_service(REG)

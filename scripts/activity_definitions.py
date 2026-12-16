@@ -261,6 +261,9 @@ ACTIVITY_TYPES = [
         "is_repeatable": False,
         "requires_prior_types": ["SOWN"],
         "sequence_enforcement": "BLOCK",
+        # A harvest is recorded only on a sowing a supervisor has verified; field
+        # visits (growth, pests, damage) may come first, with a warning.
+        "requires_verified_prior": True,
         "due_rule": {"after_type": "SOWN", "min_days": 90, "max_days": 180},
         "max_backdate_days": 120,
         "requires_verification": True,

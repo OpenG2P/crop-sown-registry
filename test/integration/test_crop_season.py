@@ -84,7 +84,7 @@ async def test_rules_for_the_crop_season(service, clean):
                                       "da", "S")) == "ACT-ERR-005"
     # Sown without a plan is accepted with a warning; sowing twice is not.
     sown, _ = await service.append(act("SOWN", 5, area_ha=1, seed_type="SEED_LOCAL"), "da", "STAFF_PORTAL")
-    assert any("PLANNED" in w for w in sown.rule_warnings)
+    assert any("Crop planned" in w for w in sown.rule_warnings)
     assert await _code(service.append(act("SOWN", 4, area_ha=1, seed_type="SEED_LOCAL"), "da", "S")) == "ACT-ERR-010"
     # Intercropping: a second crop on the same plot is a separate crop season.
     maize, _ = await service.append(act("SOWN", 4, crop="CROP_MAIZE", area_ha=0.3, seed_type="SEED_HYBRID"), "da", "S")
@@ -95,6 +95,7 @@ async def test_plausibility_warnings(service, clean):
     await service.append(act("PLANNED", 30, area_ha=1.0), "da", "STAFF_PORTAL")
     sown, _ = await service.append(act("SOWN", 20, area_ha=2.0, seed_type="SEED_LOCAL"), "da", "STAFF_PORTAL")
     assert any("1.5" in w for w in sown.rule_warnings)
+    await service.verify(REG, sown.activity_id, "supervisor-1")  # a harvest needs a verified sowing
     harvest, _ = await service.append(act("HARVESTED", 1, area_ha=2.0, quantity_qt=400, sold_qt=500),
                                       "da", "STAFF_PORTAL")
     assert any("implausibly high" in w for w in harvest.rule_warnings)

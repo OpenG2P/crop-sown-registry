@@ -12,8 +12,8 @@ people (the country pack's ``samples/individuals.json``), by shared conventions:
   way). Here, every adult farms plot 1, and every third also plot 2.
 
 The samples cover past and current seasons at every stage — planned, prepared,
-sown, observed, an infestation, a drought, harvested — with most sowings and
-harvests verified, one corrected, and farmers in the two sample clusters' woredas
+sown, observed, an infestation, a drought, harvested — with most sowings
+verified (a harvest only on a verified sowing), one corrected, and farmers in the two sample clusters' woredas
 enrolled in them. Dates are fixed, so a reinstall produces the same data.
 """
 
@@ -93,7 +93,7 @@ def build_steps(people: list[dict], clusters: Optional[dict[str, tuple[str, Opti
                 crop, variety, crop_yield = next(c for c in CROPS if c[0] == cluster_crop)
             planned_area = round(0.5 + (seq % 4) * 0.25, 2)
             sown_area = round(planned_area * 0.9, 2)
-            verify = seq % 5 != 0  # every fifth farmer's sowings and harvests await verification
+            verify = seq % 5 != 0  # every fifth farmer's sowings await verification
             for name, (crop_year, season, dates) in SEASONS.items():
                 if name == "belg_2018" and (plot_index or seq % 2):
                     continue  # Belg: plot 1 of every other farmer
@@ -133,7 +133,9 @@ def build_steps(people: list[dict], clusters: Optional[dict[str, tuple[str, Opti
                         action_taken="CTRL_CHEMICAL")
                 if "DAMAGE_REPORTED" in dates and seq % 4 == 0:
                     add("DAMAGE_REPORTED", cause="DMG_DROUGHT", loss_percent=30, area_ha=sown_area)
-                if "HARVESTED" in dates:
+                # A harvest needs a verified sowing: farmers whose sowings await
+                # verification have not recorded one yet.
+                if "HARVESTED" in dates and verify:
                     factor = 0.7 if ("DAMAGE_REPORTED" in dates and seq % 4 == 0) else 0.8 + (seq % 3) * 0.1
                     quantity = round(sown_area * crop_yield * factor, 1)
                     add("HARVESTED", area_ha=sown_area, quantity_qt=quantity, stored_qt=round(quantity * 0.4, 1),
