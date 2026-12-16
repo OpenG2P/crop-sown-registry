@@ -122,3 +122,30 @@ async def test_work_list_and_indicators(service, clean):
 
     found, total = await service.search(SearchActivitiesPayload(register_mnemonic=REG, activity_types=["SOWN"]), None)
     assert total == 2
+
+
+async def test_rejected_harvest_correction_keeps_the_verified_harvest(service, clean, database):
+    async def state():
+        async with database.connect() as conn:
+            return (await conn.execute(text(
+                "SELECT area_harvested_ha, quantity_harvested_qt, harvest_verified FROM g2p_activity_projection_crop_sown"
+            ))).one()
+
+    await service.append(act("PLANNED", 150, area_ha=1.0), "da", "STAFF_PORTAL")
+    sown, _ = await service.append(act("SOWN", 120, area_ha=1.0, seed_type="SEED_IMPROVED"), "da", "STAFF_PORTAL")
+    await service.verify(REG, sown.activity_id, "supervisor-1")
+    harvest, _ = await service.append(act("HARVESTED", 2, area_ha=1.0, quantity_qt=18), "da", "STAFF_PORTAL")
+    await service.verify(REG, harvest.activity_id, "supervisor-1")
+    correction = await service.supersede(REG, harvest.activity_id, "area re-measured", "da", "STAFF_PORTAL",
+                                         payload={**harvest.payload, "area_ha": 1.5})
+    assert float((await state()).area_harvested_ha) == 1.5
+
+    # Rejecting the correction brings the verified harvest back.
+    await service.verify(REG, correction.activity_id, "supervisor-1", remarks="not re-measured", approve=False)
+    row = await state()
+    assert float(row.area_harvested_ha) == 1.0 and float(row.quantity_harvested_qt) == 18 and row.harvest_verified
+
+    # With no harvest left, its figures no longer apply.
+    await service.void(REG, harvest.activity_id, "recorded on the wrong plot", "supervisor-1")
+    row = await state()
+    assert (row.area_harvested_ha, row.quantity_harvested_qt, row.harvest_verified) == (None, None, None)
