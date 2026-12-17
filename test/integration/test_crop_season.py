@@ -124,6 +124,33 @@ async def test_work_list_and_indicators(service, clean):
     assert total == 2
 
 
+async def test_field_visits_once_per_day(service, clean):
+    """Growth, infestation and damage may be recorded again, but not the same thing twice on one day."""
+    await service.append(act("SOWN", 30, area_ha=1, seed_type="SEED_LOCAL"), "da", "STAFF_PORTAL")
+
+    growth = act("GROWTH_OBSERVED", 10, growth_stage="GS_VEGETATIVE", crop_condition="CC_GOOD")
+    first, _ = await service.append(growth, "da", "STAFF_PORTAL")
+    with pytest.raises(G2PRegistryException) as info:
+        await service.append(act("GROWTH_OBSERVED", 10, growth_stage="GS_VEGETATIVE", crop_condition="CC_POOR"),
+                             "da", "STAFF_PORTAL")
+    assert info.value.code == "ACT-ERR-011"
+    assert "Growth observed with the same date and growth stage" in info.value.message
+    assert first.activity_id in info.value.message
+    await service.append(act("GROWTH_OBSERVED", 3, growth_stage="GS_VEGETATIVE", crop_condition="CC_GOOD"),
+                         "da", "STAFF_PORTAL")  # a later visit
+
+    pest = {"infestation_type": "INFT_PEST", "severity": "SEV_LOW"}
+    await service.append(act("INFESTATION_REPORTED", 8, agent="AGENT_FALL_ARMYWORM", **pest), "da", "STAFF_PORTAL")
+    await service.append(act("INFESTATION_REPORTED", 8, agent="AGENT_APHIDS", **pest), "da", "STAFF_PORTAL")
+    assert await _code(service.append(act("INFESTATION_REPORTED", 8, agent="AGENT_FALL_ARMYWORM", **pest),
+                                      "da", "STAFF_PORTAL")) == "ACT-ERR-011"
+
+    await service.append(act("DAMAGE_REPORTED", 6, cause="DMG_HAIL", loss_percent=10), "da", "STAFF_PORTAL")
+    await service.append(act("DAMAGE_REPORTED", 2, cause="DMG_HAIL", loss_percent=5), "da", "STAFF_PORTAL")
+    assert await _code(service.append(act("DAMAGE_REPORTED", 6, cause="DMG_HAIL", loss_percent=20),
+                                      "da", "STAFF_PORTAL")) == "ACT-ERR-011"
+
+
 async def test_rejected_harvest_correction_keeps_the_verified_harvest(service, clean, database):
     async def state():
         async with database.connect() as conn:

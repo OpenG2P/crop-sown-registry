@@ -197,6 +197,8 @@ ACTIVITY_TYPES = [
             "photo_document_id": {"type": "string", "title": "Photo"},
         }),
         "is_repeatable": True,
+        # A field visit may be recorded again, but not twice on one day for the same stage.
+        "uniqueness_fields": ["occurred_on", "growth_stage"],
         "requires_prior_types": ["SOWN"],
         "sequence_enforcement": "BLOCK",
         "max_backdate_days": 60,
@@ -219,6 +221,8 @@ ACTIVITY_TYPES = [
             "photo_document_id": {"type": "string", "title": "Photo"},
         }),
         "is_repeatable": True,
+        # One report per pest, disease or weed per day.
+        "uniqueness_fields": ["occurred_on", "agent"],
         "requires_prior_types": ["SOWN"],
         "sequence_enforcement": "BLOCK",
         "max_backdate_days": 60,
@@ -237,6 +241,8 @@ ACTIVITY_TYPES = [
             "photo_document_id": {"type": "string", "title": "Photo"},
         }),
         "is_repeatable": True,
+        # One report per cause per day.
+        "uniqueness_fields": ["occurred_on", "cause"],
         "requires_prior_types": ["SOWN"],
         "sequence_enforcement": "BLOCK",
         "max_backdate_days": 60,
