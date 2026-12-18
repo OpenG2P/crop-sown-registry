@@ -54,7 +54,9 @@ FROM g2p_activity_projection_crop_sown p;
 
 -- Crop performance at each level: crop seasons, farmers, plots, areas,
 -- production and yield (production over harvested area) per crop year, season
--- and crop. Crop seasons without a location appear under a NULL level.
+-- and crop. Crop seasons without a location appear under a NULL level. A crop
+-- season replaced by another (the crop was changed) is not counted: its
+-- replacement is. csr_rpt_crop_season keeps both, with the replaced_by column.
 CREATE OR REPLACE VIEW csr_rpt_crop_performance_region AS
 SELECT
     crop_year, season, region_code, region_name, crop,
@@ -69,6 +71,7 @@ SELECT
     count(*) FILTER (WHERE infestation_count > 0)                   AS crop_seasons_infested,
     count(*) FILTER (WHERE damage_count > 0)                        AS crop_seasons_damaged
 FROM csr_rpt_crop_season
+WHERE replaced_by_crop_season_id IS NULL
 GROUP BY crop_year, season, region_code, region_name, crop;
 
 CREATE OR REPLACE VIEW csr_rpt_crop_performance_zone AS
@@ -85,6 +88,7 @@ SELECT
     count(*) FILTER (WHERE infestation_count > 0)                   AS crop_seasons_infested,
     count(*) FILTER (WHERE damage_count > 0)                        AS crop_seasons_damaged
 FROM csr_rpt_crop_season
+WHERE replaced_by_crop_season_id IS NULL
 GROUP BY crop_year, season, region_code, region_name, zone_code, zone_name, crop;
 
 CREATE OR REPLACE VIEW csr_rpt_crop_performance_woreda AS
@@ -101,4 +105,5 @@ SELECT
     count(*) FILTER (WHERE infestation_count > 0)                   AS crop_seasons_infested,
     count(*) FILTER (WHERE damage_count > 0)                        AS crop_seasons_damaged
 FROM csr_rpt_crop_season
+WHERE replaced_by_crop_season_id IS NULL
 GROUP BY crop_year, season, region_code, region_name, zone_code, zone_name, woreda_code, woreda_name, crop;

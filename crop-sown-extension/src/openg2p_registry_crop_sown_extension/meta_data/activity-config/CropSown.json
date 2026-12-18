@@ -10,7 +10,7 @@
     "summary_fields": ["farmer_id", "plot_id", "crop", "area_ha", "quantity_qt"],
     "context_columns": ["farmer_id", "plot_id", "crop_year", "season", "crop", "stage", "area_sown_ha", "yield_qt_per_ha"],
     "context_default_columns": ["farmer_id", "plot_id", "crop_year", "season", "crop", "stage"],
-    "batch_carry_fields": ["crop_year", "season", "da_id"],
+    "batch_carry_fields": ["crop_year", "season", "da_id", "geo_lowest_level_value_id"],
     "search_placeholder": "Search farmer, plot, crop…",
     "context_search_placeholder": "Search by key (plot, season, crop…)"
   },
@@ -29,6 +29,15 @@
     }
   },
   "rules": [
+    {
+      "id": "sown_woreda_as_planned",
+      "description": "The crop is sown in the woreda it was planned in; a different one moves the crop season.",
+      "applies_to": ["SOWN"],
+      "when": {"and": [{"var": "payload.geo_lowest_level_value_id"}, {"var": "latest.PLANNED.geo_lowest_level_value_id"}]},
+      "check": {"==": [{"var": "payload.geo_lowest_level_value_id"}, {"var": "latest.PLANNED.geo_lowest_level_value_id"}]},
+      "message": "Woreda {{ payload.geo_lowest_level_value_id }} is not the woreda {{ latest.PLANNED.geo_lowest_level_value_id }} the crop was planned in: the crop season moves to {{ payload.geo_lowest_level_value_id }}",
+      "severity": "warn"
+    },
     {
       "id": "sown_area_within_plan",
       "description": "The area sown is at most 1.5 times the area planned.",

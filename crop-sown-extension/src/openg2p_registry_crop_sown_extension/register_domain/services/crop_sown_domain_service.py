@@ -74,10 +74,36 @@ def season_period(crop_year: int, season: str):
     return start, end
 
 
+def _crop_year_warning(payload: dict[str, Any], occurred_on) -> list[str]:
+    """A warning when the activity's date is outside its crop season.
+
+    The season runs from up to a year before its window (planning and sowing
+    come before the harvest) to a month after it (a late harvest).
+    """
+    crop_year, season = payload.get("crop_year"), payload.get("season")
+    if not isinstance(crop_year, int) or isinstance(crop_year, bool) or not season:
+        return []
+    try:
+        start, end = season_period(crop_year, str(season))
+    except Exception:  # a year the calendar helper cannot convert: the schema bounds it anyway
+        return []
+    earliest, latest = start - timedelta(days=365), end + timedelta(days=30)
+    if earliest <= occurred_on <= latest:
+        return []
+    return [
+        f"This activity is dated {occurred_on.isoformat()}, outside crop year {crop_year} {season} "
+        f"({earliest.isoformat()} to {latest.isoformat()}): the crop year is the Ethiopian year of the harvest"
+    ]
+
+
 def _num(value) -> Optional[float]:
-    if value in (None, ""):
+    """A number, or None. A value that is not a number is left to the payload schema to report."""
+    if value in (None, "") or isinstance(value, bool):
         return None
-    return float(value)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 class G2PActivityDomainServiceCropSown(G2PActivityDomainService):
@@ -156,6 +182,39 @@ class G2PActivityDomainServiceCropSown(G2PActivityDomainService):
             )
         return crop_sown_samples.build_steps(people, clusters)
 
+    # ---------------------------------------------------------- validation
+
+    def validate(self, activity_type: str, payload: dict[str, Any], context_activities: list,
+                 **kwargs) -> list[str]:
+        """The configured plausibility rules, after two checks in code.
+
+        A crop season is one farmer's: its key is plot, crop year, season and crop,
+        so an activity for another farmer (a mistyped ID, or a second farmer on the
+        plot) would join this farmer's season. It is refused instead, naming the
+        season and its farmer.
+
+        The crop year is the Ethiopian year of the harvest. ``kwargs`` carries
+        ``occurred_at`` (when the activity happened) from platform builds that pass
+        it to ``validate``; with it, an activity dated outside its crop season warns,
+        e.g. a crop year typed as the year of sowing or as a Gregorian year.
+        """
+        farmer = payload.get("farmer_id")
+        season_farmer = next((a.farmer_id for a in context_activities if getattr(a, "farmer_id", None)), None)
+        if farmer and season_farmer and str(farmer) != str(season_farmer):
+            key = "|".join(str(payload.get(field)) for field in CONTEXT_FIELDS)
+            raise G2PRegistryException(
+                code=G2PRegistryErrorCodes.ACTIVITY_RULE_FAILED.value[1],
+                message=(
+                    f"Crop season {key} is farmer {season_farmer}'s: an activity for farmer {farmer} "
+                    "cannot be recorded in it. Check the farmer ID, or the plot"
+                ),
+            )
+        warnings = list(super().validate(activity_type, payload, context_activities, **kwargs) or [])
+        occurred_at = kwargs.get("occurred_at")
+        if occurred_at is not None:
+            warnings += _crop_year_warning(payload, occurred_at.date())
+        return warnings
+
     # ------------------------------------------------------- derived values
 
     def enrich_payload(self, activity_type: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -185,6 +244,8 @@ class G2PActivityDomainServiceCropSown(G2PActivityDomainService):
                         projection.farmer_id == farmer_id,
                         projection.crop_year == crop_year,
                         projection.season == season,
+                        # A season replaced by another (the crop was changed) is not counted twice.
+                        projection.replaced_by_context_id.is_(None),
                     )
                 )
             ).scalars()
@@ -205,6 +266,8 @@ class G2PActivityDomainServiceCropSown(G2PActivityDomainService):
             crop["area_harvested_ha"] += float(row.area_harvested_ha or 0)
             crop["quantity_harvested_qt"] += float(row.quantity_harvested_qt or 0)
         for crop in by_crop.values():
+            for field in ("area_sown_ha", "area_harvested_ha", "quantity_harvested_qt"):
+                crop[field] = round(crop[field], 4)  # like the totals: no float noise in DCI records
             crop["yield_qt_per_ha"] = (
                 round(crop["quantity_harvested_qt"] / crop["area_harvested_ha"], 3) if crop["area_harvested_ha"] else None
             )
@@ -244,24 +307,33 @@ class G2PActivityDomainServiceCropSown(G2PActivityDomainService):
             "crop_year": attributes.get("crop_year"),
             "season": attributes.get("season"),
             "crop": attributes.get("crop"),
-            "farmer_id": attributes.get("farmer_id") or context.subject_id,
+            # The season's farmer, not the latest activity's: a crop season is one farmer's.
+            "farmer_id": attributes.get("farmer_id") or context.subject_id
+            or next((a.farmer_id for a in activities if getattr(a, "farmer_id", None)), None),
             "fayda_fan": attributes.get("fayda_fan"),
             "infestation_count": 0,
             "damage_count": 0,
             "pending_verification_count": 0,
         }
+        # Past sowing only with a current sowing: a rejected or voided one does not
+        # leave the season growing or harvested.
+        sown = any(a.activity_type == "SOWN" for a in activities)
+        stage_cap = STAGE_ORDER["HARVESTED"] if sown else STAGE_ORDER["LAND_PREPARED"]
         stage_rank = 0
+        located = None  # the latest activity whose own payload states the woreda
         for activity in activities:  # oldest first; later activities win
             payload = activity.payload or {}
             kind = activity.activity_type
-            for field in ("farmer_id", "fayda_fan", "da_id", "variety", "cluster_id", "geo_lowest_level_value_id"):
+            for field in ("fayda_fan", "da_id", "variety", "cluster_id"):
                 value = getattr(activity, field, None)
                 if value:
                     row[field] = value
+            if payload.get("geo_lowest_level_value_id"):
+                located = activity
             if activity.verification_status == "SUBMITTED":
                 row["pending_verification_count"] += 1
             rank = STAGE_ORDER.get(kind, 0)
-            if rank >= stage_rank and rank:
+            if rank >= stage_rank and rank and rank <= stage_cap:
                 stage_rank = rank
                 row["stage"] = STAGE_NAME.get(kind, kind)
 
@@ -296,6 +368,15 @@ class G2PActivityDomainServiceCropSown(G2PActivityDomainService):
                 row["yield_qt_per_ha"] = (
                     round(Decimal(quantity) / Decimal(area), 3) if area and quantity is not None else None
                 )
+        # Where the season is: the woreda the latest planning or sowing states, with that
+        # activity's location. Later activities only copy the season's location when they
+        # are recorded, so after a corrected woreda theirs is out of date.
+        if located is not None:
+            row["geo_lowest_level_value_id"] = located.payload["geo_lowest_level_value_id"]
+            for field in ("geo_dimensions", "geo_code_hierarchy_json"):
+                value = getattr(located, field, None)
+                if value:
+                    row[field] = value
         for date_field in ("planned_sowing_date",):
             value = row.get(date_field)
             if isinstance(value, str):

@@ -31,11 +31,15 @@ _CONTEXT = {
     "longitude": {"type": "string", "title": "Longitude"},
     "geo_lowest_level_value_id": {"type": "string", "title": "Woreda (where the plot is)"},
     "remarks": {"type": "string", "title": "Remarks", "maxLength": 2000},
-    # When the crop on a plot is changed for the season, the new crop season
-    # names the one it replaces; that one is closed and points to the new one.
-    "replaces_crop_season_id": {"type": "string", "title": "Replaces crop season (if the crop was changed)"},
 }
 _CONTEXT_REQUIRED = ["farmer_id", "plot_id", "crop_year", "season", "crop"]
+
+# When the crop on a plot is changed for the season, the new crop season names
+# the one it replaces; that one is closed and points to the new one. Only the
+# activities that start a crop season (planned, sown) offer it.
+_REPLACES = {
+    "replaces_crop_season_id": {"type": "string", "title": "Replaces crop season (if the crop was changed)"},
+}
 
 _AREA = {"type": "number", "exclusiveMinimum": 0, "maximum": 10000}
 _QT = {"type": "number", "minimum": 0, "maximum": 1000000}
@@ -57,13 +61,26 @@ _FERTILIZER_LIST = {
 }
 
 
-def _schema(required: list[str], properties: dict) -> dict:
-    return {
+def _other(field: str, code: str) -> dict:
+    """Require ``<field>_other`` when ``field`` is the list's "Other" code (checked by the server)."""
+    return {"if": {"properties": {field: {"const": code}}, "required": [field]},
+            "then": {"required": [f"{field}_other"]}}
+
+
+# The crop is chosen when a crop season starts (planned, sown): "Other" needs its name there.
+_OTHER_CROP = _other("crop", "CROP_OTHER")
+
+
+def _schema(required: list[str], properties: dict, other: tuple = ()) -> dict:
+    schema = {
         "type": "object",
         "required": _CONTEXT_REQUIRED + required,
         "properties": {**_CONTEXT, **properties},
         "additionalProperties": False,
     }
+    if other:
+        schema["allOf"] = list(other)
+    return schema
 
 
 _REFERENCES = {
@@ -101,6 +118,7 @@ ACTIVITY_TYPES = [
         "description": "The farmer's plan for this crop on this plot this season.",
         "display_order": 10,
         "payload_schema": _schema(["area_ha", "geo_lowest_level_value_id"], {
+            **_REPLACES,
             "variety": {"type": "string", "title": "Variety"},
             "area_ha": {**_AREA, "title": "Planned area (ha)"},
             "cropping_system": {"type": "string", "title": "Cropping system"},
@@ -109,7 +127,7 @@ ACTIVITY_TYPES = [
             "planned_fertilizers": {**_FERTILIZER_LIST, "title": "Planned fertilisers"},
             "expected_yield_qt_per_ha": {"type": "number", "minimum": 0, "maximum": 200,
                                          "title": "Expected yield (qt/ha)"},
-        }),
+        }, other=(_OTHER_CROP,)),
         "is_repeatable": False,
         "max_backdate_days": 365,
         "allow_future_dated": False,
@@ -145,6 +163,7 @@ ACTIVITY_TYPES = [
         "description": "The crop was sown. Verified by a supervisor.",
         "display_order": 30,
         "payload_schema": _schema(["area_ha", "seed_type", "geo_lowest_level_value_id"], {
+            **_REPLACES,
             "variety": {"type": "string", "title": "Variety"},
             "area_ha": {**_AREA, "title": "Area sown (ha)"},
             "cropping_system": {"type": "string", "title": "Cropping system"},
@@ -156,7 +175,7 @@ ACTIVITY_TYPES = [
             "compost_or_manure_used": {"type": "boolean", "title": "Compost or manure used"},
             "machinery_used": {"type": "array", "title": "Machinery used", "items": {"type": "string"}},
             "photo_document_id": {"type": "string", "title": "Geo-tagged photo"},
-        }),
+        }, other=(_OTHER_CROP,)),
         "is_repeatable": False,
         "requires_prior_types": ["PLANNED"],
         "sequence_enforcement": "WARN",
@@ -212,6 +231,7 @@ ACTIVITY_TYPES = [
         "payload_schema": _schema(["infestation_type", "agent", "severity"], {
             "infestation_type": {"type": "string", "title": "Type"},
             "agent": {"type": "string", "title": "Pest / disease / weed"},
+            "agent_other": {"type": "string", "title": "Pest / disease / weed (if other)"},
             "severity": {"type": "string", "title": "Severity"},
             "area_ha": {**_AREA, "title": "Area affected (ha)"},
             "damage_percent": {**_PCT, "title": "Estimated damage (%)"},
@@ -219,10 +239,10 @@ ACTIVITY_TYPES = [
             "pesticide": {"type": "string", "title": "Pesticide used"},
             "pesticide_quantity_l": {"type": "number", "minimum": 0, "title": "Pesticide quantity (litres)"},
             "photo_document_id": {"type": "string", "title": "Photo"},
-        }),
+        }, other=(_other("agent", "AGENT_OTHER"),)),
         "is_repeatable": True,
-        # One report per pest, disease or weed per day.
-        "uniqueness_fields": ["occurred_on", "agent"],
+        # One report per pest, disease or weed per day (two different "other" ones are two reports).
+        "uniqueness_fields": ["occurred_on", "agent", "agent_other"],
         "requires_prior_types": ["SOWN"],
         "sequence_enforcement": "BLOCK",
         "max_backdate_days": 60,
@@ -236,13 +256,14 @@ ACTIVITY_TYPES = [
         "display_order": 55,
         "payload_schema": _schema(["cause", "loss_percent"], {
             "cause": {"type": "string", "title": "Cause"},
+            "cause_other": {"type": "string", "title": "Cause (if other)"},
             "area_ha": {**_AREA, "title": "Area affected (ha)"},
             "loss_percent": {**_PCT, "title": "Estimated loss (%)"},
             "photo_document_id": {"type": "string", "title": "Photo"},
-        }),
+        }, other=(_other("cause", "DMG_OTHER"),)),
         "is_repeatable": True,
-        # One report per cause per day.
-        "uniqueness_fields": ["occurred_on", "cause"],
+        # One report per cause per day (two different "other" causes are two reports).
+        "uniqueness_fields": ["occurred_on", "cause", "cause_other"],
         "requires_prior_types": ["SOWN"],
         "sequence_enforcement": "BLOCK",
         "max_backdate_days": 60,
@@ -256,7 +277,8 @@ ACTIVITY_TYPES = [
         "payload_schema": _schema(["area_ha", "quantity_qt"], {
             "area_ha": {**_AREA, "title": "Area harvested (ha)"},
             "quantity_qt": {**_QT, "title": "Quantity harvested (quintals)"},
-            "yield_qt_per_ha": {"type": "number", "minimum": 0, "title": "Yield (qt/ha, computed)"},
+            # Computed from quantity and area by the domain service; whatever is sent is replaced.
+            "yield_qt_per_ha": {"type": "number", "minimum": 0, "readOnly": True, "title": "Yield (qt/ha, computed)"},
             "post_harvest_loss_qt": {**_QT, "title": "Post-harvest loss (qt)"},
             "stored_qt": {**_QT, "title": "Stored (qt)"},
             "sold_qt": {**_QT, "title": "Sold (qt)"},
