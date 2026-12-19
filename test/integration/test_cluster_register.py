@@ -21,6 +21,7 @@ CLUSTER = "c5000000-0000-4000-8000-0000000c0001"
 LOADER = Path(__file__).resolve().parents[2] / "docker/db-seed/load_sample_data.py"
 UPGRADE = (Path(__file__).resolve().parents[2] / "crop-sown-extension/src/openg2p_registry_crop_sown_extension"
            / "meta_data/zz-upgrades/cluster_generated_id_programme_code.sql")
+LISTING_UPGRADE = UPGRADE.with_name("cluster_listing_without_name.sql")
 
 
 def _widgets(node):
@@ -88,6 +89,8 @@ async def test_cluster_register_is_seeded(database):
             {"r": CLUSTER})).one()
         assert [(f["field_name"], f["display_label"]) for f in schema.search_result_schema[:2]] == [
             ("functional_record_id", "Cluster ID"), ("programme_cluster_code", "Programme Cluster Code")]
+        # The list's Record Name column already shows the cluster's name.
+        assert "cluster_name" not in {f["field_name"] for f in schema.search_result_schema}
         assert "programme_cluster_code" in {f["field_name"] for f in schema.filter_schema}
 
         sections = (await conn.execute(text(
@@ -274,3 +277,38 @@ async def test_upgrade_moves_typed_codes_to_programme_cluster_code(database):
         async with database.begin() as conn:
             await conn.execute(text("DELETE FROM g2p_register_clusters WHERE functional_record_id = ANY(:ids)"),
                                {"ids": list(rows)})
+
+
+async def test_upgrade_drops_cluster_name_from_the_listing(database):
+    """An install with the earlier listing fields (Cluster Name after the programme code) gets the
+    current ones; listing fields changed after install are left alone."""
+    async with database.connect() as conn:
+        current = (await conn.execute(text(
+            "SELECT search_result_schema FROM g2p_register_schemas WHERE register_id = :r"), {"r": CLUSTER})).scalar()
+    earlier = current[:2] + [{"field_name": "cluster_name", "display_label": "Cluster Name", "order": 3}] + [
+        {**f, "order": f["order"] + 1} for f in current[2:]]
+    customised = [*earlier, {"field_name": "established_year", "display_label": "Established", "order": 8}]
+    sql = LISTING_UPGRADE.read_text()
+
+    async def listing_after_upgrade(schema):
+        async with database.begin() as conn:
+            await conn.execute(text(
+                "UPDATE g2p_register_schemas SET search_result_schema = CAST(:s AS json) WHERE register_id = :r"),
+                {"s": json.dumps(schema), "r": CLUSTER})
+            raw = (await conn.get_raw_connection()).driver_connection
+            await raw.execute(sql)
+            await raw.execute(sql)  # idempotent
+        async with database.connect() as conn:
+            return (await conn.execute(text(
+                "SELECT search_result_schema FROM g2p_register_schemas WHERE register_id = :r"),
+                {"r": CLUSTER})).scalar()
+
+    try:
+        assert await listing_after_upgrade(earlier) == current
+        assert await listing_after_upgrade(customised) == customised
+        assert await listing_after_upgrade(current) == current
+    finally:
+        async with database.begin() as conn:
+            await conn.execute(text(
+                "UPDATE g2p_register_schemas SET search_result_schema = CAST(:s AS json) WHERE register_id = :r"),
+                {"s": json.dumps(current), "r": CLUSTER})
